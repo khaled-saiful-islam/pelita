@@ -59,12 +59,21 @@ Three variables. That is the whole switch.
 |---|---|---|
 | OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` |
 | Groq | `https://api.groq.com/openai/v1` | `llama-3.3-70b-versatile` |
-| Ollama | `http://localhost:11434/v1` | `llama3.2` |
+| Ollama | `http://host.docker.internal:11434/v1` | `llama3.2` |
 | OpenRouter | `https://openrouter.ai/api/v1` | `anthropic/claude-3.5-sonnet` |
-| vLLM | `http://localhost:8000/v1` | the model you serve |
+| vLLM | `http://host.docker.internal:8000/v1` | the model you serve |
 
 Leave `LLM_API_KEY` empty for a local Ollama. Everything else has a working
 default.
+
+Pelita runs in Docker, where `localhost` means its own container.
+`host.docker.internal` is your computer. Two things to know:
+
+- **Ollama on Linux** listens only to `localhost` by default. Start it with
+  `OLLAMA_HOST=0.0.0.0` so Pelita can reach it, and keep port 11434 closed to
+  the outside.
+- **vLLM on port 8000** uses the same port as Pelita's API. Set `API_PORT` in
+  `.env` to another one, such as `8001`.
 
 ## Features
 

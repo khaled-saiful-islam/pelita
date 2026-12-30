@@ -64,9 +64,9 @@ Verified provider settings:
 |---|---|---|
 | OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` |
 | Groq | `https://api.groq.com/openai/v1` | `llama-3.3-70b-versatile` |
-| Ollama | `http://localhost:11434/v1` | `llama3.2` |
+| Ollama | `http://host.docker.internal:11434/v1` | `llama3.2` |
 | OpenRouter | `https://openrouter.ai/api/v1` | `anthropic/claude-3.5-sonnet` |
-| vLLM | `http://localhost:8000/v1` | the model you serve |
+| vLLM | `http://host.docker.internal:8000/v1` | the model you serve |
 | ILMU | `https://api.ilmu.ai/v1` | `ilmu-v3.1` |
 
 ## How to extend it

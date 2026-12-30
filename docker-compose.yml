@@ -32,6 +32,9 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-pelita}:${POSTGRES_PASSWORD:-pelita}@db:5432/${POSTGRES_DB:-pelita}
     env_file:
       - .env
+    # Lets the API reach a model running on this computer, such as Ollama, on Linux too.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "${API_PORT:-8000}:8000"
     healthcheck:

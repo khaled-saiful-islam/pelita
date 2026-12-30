@@ -121,7 +121,7 @@ Known-working values:
 | ILMU | `ilmu-vision-v1.3` | — same gateway |
 | OpenAI | `gpt-4o-mini` | — same |
 | Groq | `llama-3.2-11b-vision-preview` | — same |
-| Ollama (local) | `llava` | `http://localhost:11434/v1` |
+| Ollama (local) | `llava` | `http://host.docker.internal:11434/v1` |
 
 The URL and key fall back to the chat provider's because the common case is one
 gateway serving both, and a repeated URL is one more thing to get out of step.
