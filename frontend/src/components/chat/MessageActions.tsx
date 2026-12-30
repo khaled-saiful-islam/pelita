@@ -1,7 +1,75 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, RefreshCw, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { AlertCircle, Check, Copy, RefreshCw, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Rating } from '@/hooks/useChat'
+
+type CopyState = 'idle' | 'copied' | 'failed'
+
+const COPY_RESET_MS = 1600
+const COPY_ERROR_RESET_MS = 4000
+const COPY_ERROR_MESSAGE = 'Could not copy automatically — select the text and copy it.'
+
+/**
+ * Copy raw text, falling back to `document.execCommand('copy')` when the async
+ * Clipboard API is missing (plain http on a non-localhost origin) or refused.
+ */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    // Restricted getter, permission denied, or blocked policy; try fallback.
+  }
+  return fallbackCopy(text)
+}
+
+function fallbackCopy(text: string): boolean {
+  if (typeof document.execCommand !== 'function') return false
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  textarea.setAttribute('readonly', '')
+  textarea.setAttribute('aria-hidden', 'true')
+  textarea.style.position = 'fixed'
+  textarea.style.left = '-9999px'
+  textarea.style.top = '0'
+
+  const previousFocus =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null
+  const selection = document.getSelection()
+  const previousRanges =
+    selection && selection.rangeCount > 0
+      ? Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i).cloneRange())
+      : []
+
+  document.body.appendChild(textarea)
+  try {
+    textarea.focus({ preventScroll: true })
+    textarea.select()
+    textarea.setSelectionRange(0, textarea.value.length)
+    return document.execCommand('copy')
+  } catch {
+    return false
+  } finally {
+    textarea.remove()
+    if (selection) {
+      try {
+        selection.removeAllRanges()
+        for (const range of previousRanges) selection.addRange(range)
+      } catch {
+        // A copy listener may have detached or invalidated a saved range.
+      }
+    }
+    if (previousFocus?.isConnected) {
+      try {
+        previousFocus.focus({ preventScroll: true })
+      } catch {
+        // Restoring focus is best-effort after clipboard fallback.
+      }
+    }
+  }
+}
 
 /**
  * Hover actions under an assistant message.
@@ -22,17 +90,37 @@ export function MessageActions({
   onRate: (rating: Rating | null, reason?: string) => void
   onRegenerate: () => void
 }) {
-  const [copied, setCopied] = useState(false)
+  const [copyState, setCopyState] = useState<CopyState>('idle')
   const [askingWhy, setAskingWhy] = useState(false)
+  const resetTimer = useRef<number | null>(null)
+  const mounted = useRef(true)
+  const copyAttempt = useRef(0)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      if (resetTimer.current !== null) {
+        window.clearTimeout(resetTimer.current)
+        resetTimer.current = null
+      }
+    }
+  }, [])
+
+  function scheduleReset(delayMs: number) {
+    if (resetTimer.current !== null) window.clearTimeout(resetTimer.current)
+    resetTimer.current = window.setTimeout(() => {
+      resetTimer.current = null
+      setCopyState('idle')
+    }, delayMs)
+  }
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(content)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1600)
-    } catch {
-      // Clipboard access can be denied; failing silently beats an alert.
-    }
+    const attempt = ++copyAttempt.current
+    const ok = await copyText(content)
+    if (!mounted.current || attempt !== copyAttempt.current) return
+    setCopyState(ok ? 'copied' : 'failed')
+    scheduleReset(ok ? COPY_RESET_MS : COPY_ERROR_RESET_MS)
   }
 
   function rate(next: Rating) {
@@ -45,17 +133,35 @@ export function MessageActions({
     setAskingWhy(next === 'down')
   }
 
+  const copyLabel =
+    copyState === 'copied'
+      ? 'Copied'
+      : copyState === 'failed'
+        ? 'Could not copy'
+        : 'Copy'
+
   return (
     <div className="mt-2">
       <div
         className={cn(
           'reveal-on-hover flex items-center gap-0.5 transition-opacity',
           'opacity-0 group-hover/message:opacity-100 focus-within:opacity-100',
-          (rating || copied) && 'opacity-100',
+          (rating || copyState !== 'idle') && 'opacity-100',
         )}
       >
-        <ActionButton label={copied ? 'Copied' : 'Copy'} onClick={copy} active={copied}>
-          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+        <ActionButton
+          label={copyLabel}
+          onClick={() => void copy()}
+          active={copyState === 'copied'}
+          tone={copyState === 'failed' ? 'error' : undefined}
+        >
+          {copyState === 'copied' ? (
+            <Check className="size-3.5" />
+          ) : copyState === 'failed' ? (
+            <AlertCircle className="size-3.5" />
+          ) : (
+            <Copy className="size-3.5" />
+          )}
         </ActionButton>
 
         {canRegenerate && (
@@ -81,6 +187,13 @@ export function MessageActions({
         </ActionButton>
       </div>
 
+      {copyState === 'failed' && (
+        <p role="alert" className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-destructive">
+          <AlertCircle className="size-3.5 shrink-0" aria-hidden />
+          {COPY_ERROR_MESSAGE}
+        </p>
+      )}
+
       {askingWhy && (
         <ReasonBox
           onSubmit={(reason) => {
@@ -98,11 +211,13 @@ function ActionButton({
   label,
   onClick,
   active,
+  tone,
   children,
 }: {
   label: string
   onClick: () => void
   active?: boolean
+  tone?: 'error'
   children: React.ReactNode
 }) {
   return (
@@ -114,7 +229,11 @@ function ActionButton({
       aria-pressed={active}
       className={cn(
         'grid size-7 place-items-center rounded-md transition-colors',
-        active ? 'text-primary' : 'text-muted-foreground hover:bg-hover hover:text-foreground',
+        active
+          ? 'text-primary'
+          : tone === 'error'
+            ? 'text-destructive hover:bg-hover'
+            : 'text-muted-foreground hover:bg-hover hover:text-foreground',
       )}
     >
       {children}
