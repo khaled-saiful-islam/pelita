@@ -195,6 +195,11 @@ in a regex?" gets switched off, and a guard that is off catches nothing.
 FastAPI · Python 3.12 · SQLAlchemy 2.0 async · Alembic · Pydantic v2 ·
 React · TypeScript · Vite · Tailwind · PostgreSQL 16 · Docker Compose
 
+## Contributing
+
+New here? [CONTRIBUTING.md](CONTRIBUTING.md) takes you from a fresh clone to a pull request. Issues marked
+[good first issue](https://github.com/khaled-saiful-islam/pelita/labels/good%20first%20issue) are a good place to start.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
