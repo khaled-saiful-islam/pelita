@@ -11,8 +11,12 @@ thumbs up/down with an optional reason.
 
 `navigator.clipboard.writeText` on the message's raw markdown, not the rendered
 DOM — pasting into a document should give you the source, not flattened text.
-The icon becomes a tick for 1.6s. Clipboard permission can be denied, in which
-case nothing happens rather than an alert nobody can act on.
+When `navigator.clipboard` is unavailable (for example over plain http on a
+non-localhost origin) or rejects, it falls back to a temporary off-screen
+`<textarea>` and `document.execCommand('copy')`, restoring focus and selection
+afterwards. On success the icon becomes a tick for 1.6s. If both paths fail,
+the bar stays visible, the button switches to an error state, and an inline
+alert says *Could not copy automatically — select the text and copy it.* for 4s.
 
 ### Regenerate
 
@@ -66,8 +70,11 @@ None. Actions are always available.
 
 - **Regeneration is destructive.** The previous answer is gone, with no undo.
 - **Only the latest answer** can be regenerated, by design.
-- **Copy needs a secure context.** `navigator.clipboard` is unavailable over
-  plain http on a non-localhost origin, and the button silently does nothing.
+- **Automatic copy depends on browser clipboard support.** Over plain http on
+  a non-localhost origin (or when clipboard permission is denied), copying falls
+  back to the deprecated `document.execCommand('copy')` path. If a browser
+  blocks or removes that fallback too, the UI shows an inline failure message
+  instead of copying.
 - **Feedback is per user, not per organisation.** There is no aggregate view;
   reading it means `SELECT rating, reason FROM message_feedback`.
 - **Actions appear only after streaming ends**, so you cannot copy a partial
